@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.18.2](https://github.com/OrzMC/OrzPythonMC/compare/v2.18.1...v2.18.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **acceptance:** 26.4 的 LWJGL 原生库缺口按 UP(gap) 判定，不再误报 FAIL ([#114](https://github.com/OrzMC/OrzPythonMC/issues/114)) ([62fdeb1](https://github.com/OrzMC/OrzPythonMC/commit/62fdeb1d108c8c0e63efd484f717f81f9f4c0bdd))
+* **auth:** 保留可恢复的登录会话 ([#109](https://github.com/OrzMC/OrzPythonMC/issues/109)) ([fa1659e](https://github.com/OrzMC/OrzPythonMC/commit/fa1659eb90eb36e7f7a6daec0a9ae2d7409d7846))
+
 ## [2.18.1](https://github.com/OrzMC/OrzPythonMC/compare/v2.18.0...v2.18.1) (2026-10-21)
 
 
