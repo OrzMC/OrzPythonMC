@@ -89,11 +89,23 @@ SKIP_MARKS = ("不支持 Minecraft", "未找到 Minecraft")
 #     own message: vanilla "[LWJGL] Failed to load a library", forge a raw
 #     UnsatisfiedLinkError, fabric a crash report whose "[LWJGL]" line orzmc's
 #     own tail can truncate — so also match the surviving crash-report frame.
+#
+#     2026-12-11: 26.4 switched to Mojang's own native builds
+#     (`lwjgl:3.4.3-mojang`), which changed the failure shape for the same
+#     upstream gap (no linux-arm64 natives; the jar only contains
+#     `linux/x64/*.so`): instead of "Failed to locate library" the game now
+#     throws `NoClassDefFoundError: Could not initialize class
+#     org.lwjgl.system.Library` (shown as `SDL Platform: ~~ERROR~~ ...` in the
+#     crash report's System Details), and the crash frame renamed the method
+#     from `loadLibrary` to `loadLibraries`. Both need matching, otherwise the
+#     nightly run reports an upstream gap as an orzmc FAIL (issue #113).
 GAP_MARKS = (
     "404 Client Error: Not Found for url: https://api.adoptium.net/v3/binary/latest",
     "Failed to locate library",
     "[LWJGL] Failed to load a library",
-    "NativeLibrariesBootstrap.loadLibrary",
+    "NativeLibrariesBootstrap.loadLibrary",  # 26.2-26.3
+    "NativeLibrariesBootstrap.loadLibraries",  # 26.4+ (renamed method)
+    "Could not initialize class org.lwjgl.system.Library",  # 26.4+ (-mojang natives)
 )
 
 ROOT = Path(__file__).resolve().parent.parent
