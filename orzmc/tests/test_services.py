@@ -30,9 +30,11 @@ from orzmc import (
 )
 from orzmc.core.forge import PROMOTIONS_URL
 from orzmc.core.mojang import VERSION_MANIFEST_URL
+from orzmc.core.profiles import ProfileAddon
 from orzmc.core.server import CoreProvider
 from orzmc.core.server.base import ServerPrepare
 from orzmc.core.server.paper import PaperAPI
+from orzmc.domain.connect import parse_target
 from orzmc.domain.libraries import os_arch, os_key
 from orzmc.infra.cache import MetadataCache
 from orzmc.infra.http import SMALL_FILE_READ_TIMEOUT
@@ -709,6 +711,40 @@ class TestClientService:
         client = ClientService(services)
         classpath = client._build_classpath({"libraries": [native]}, None)
         assert native_path in classpath
+
+    def test_extra_game_args_put_connect_after_loader_addon(self, tmp_path, reporter, sink, http) -> None:
+        """契约 B12:game 参数顺序是 version JSON → loader addon → 直连目标。"""
+        services = _services(
+            tmp_path,
+            reporter,
+            sink,
+            http,
+            connect=parse_target("example.com:25566"),
+            connect_mode="quick-play",
+        )
+        addon = ProfileAddon(game_args=["--launchTarget", "forgeclient"])
+        assert ClientService(services)._extra_game_args(addon) == [
+            "--launchTarget",
+            "forgeclient",
+            "--quickPlayMultiplayer",
+            "example.com:25566",
+        ]
+
+    def test_extra_game_args_without_addon_or_connect_is_none(self, tmp_path, reporter, sink, http) -> None:
+        services = _services(tmp_path, reporter, sink, http)
+        assert ClientService(services)._extra_game_args(None) is None
+
+    def test_extra_game_args_falls_back_to_version_mode(self, tmp_path, reporter, sink, http) -> None:
+        """`connect_mode` 留 `auto` 时服务层自己按版本兜底(幂等,不影响 CLI 侧)。"""
+        services = Services(
+            RuntimeOptions(root_dir=str(tmp_path), version="1.19.4", connect=parse_target("example.com")),
+            reporter=reporter,
+            sink=sink,
+            http=http,
+            fs=FileStore(),
+        )
+        args = ClientService(services)._extra_game_args(None)
+        assert args == ["--server", "example.com", "--port", "25565"]
 
     def test_run_requires_version(self, tmp_path, reporter, sink, http) -> None:
         # a client run on an empty root must raise a clear error, not hang on the network

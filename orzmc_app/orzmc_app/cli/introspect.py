@@ -16,7 +16,7 @@ import typer.main
 
 # 各命令实际支持的枚举值,键为选项长名/位置参数名(详见模块 docstring)。
 ENUM_VALUES: dict[str, dict[str, list[str]]] = {
-    "client": {"type": ["vanilla", "fabric", "forge"]},
+    "client": {"type": ["vanilla", "fabric", "forge"], "connect-mode": ["auto", "quick-play", "legacy"]},
     "server": {"type": ["vanilla", "paper", "fabric", "forge"]},
     "remove": {"type": ["vanilla", "paper", "fabric", "forge"]},
     "backup": {"type": ["vanilla", "paper", "fabric", "forge"]},
