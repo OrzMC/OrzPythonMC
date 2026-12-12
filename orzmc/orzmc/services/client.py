@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from orzmc.core.client import ClientPrepare, ClientProvider
 from orzmc.core.profiles import ProfileAddon
+from orzmc.domain.connect import connect_args, resolve_mode
 from orzmc.domain.java import required_java_major
 from orzmc.domain.launch import DEFAULT_MAIN_CLASS, build_launch_command
 from orzmc.domain.libraries import resolve_libraries
@@ -58,7 +59,7 @@ class ClientService:
             classpath,
             main_class,
             extra_jvm=addon.jvm_args if addon else None,
-            extra_game=addon.game_args if addon else None,
+            extra_game=self._extra_game_args(addon),
         )
         self._reporter.success(f"开始启动客户端 {version}...")
         self._reporter.debug(" ".join(cmd))
@@ -147,6 +148,17 @@ class ClientService:
             for lib in addon.libraries:
                 paths.append(self._paths.client_library_path(lib.path))
         return [p for p in paths if self._fs.is_file(p)]
+
+    def _extra_game_args(self, addon: ProfileAddon | None) -> list[str] | None:
+        """追加到 version JSON game 参数之后的参数(契约 B12 的顺序)。
+
+        loader addon(Fabric/Forge)在前,客户端直连目标在后;都没时返回 ``None``。
+        """
+        args = list(addon.game_args if addon else [])
+        if self._options.connect is not None:
+            mode, _ = resolve_mode(self._options.version, self._options.connect_mode)
+            args += connect_args(self._options.connect, mode)
+        return args or None
 
     def _extract_music(self) -> int:
         jar = self._paths.client_jar_path()

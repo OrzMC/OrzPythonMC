@@ -19,11 +19,15 @@ from rich.table import Table
 from typer.completion import get_completion_script
 
 from orzmc import (
+    CONNECT_MODES,
     DEFAULT_DOWNLOAD_THREADS,
     MAX_DOWNLOAD_THREADS,
     AppInstaller,
     AuthError,
     AuthSession,
+    ConnectError,
+    ConnectTarget,
+    ConnectUnsupported,
     GameType,
     PluginService,
     RuntimeOptions,
@@ -31,14 +35,18 @@ from orzmc import (
     authenticate,
     backup_world,
     check_self_update,
+    connect_args,
     deploy_server,
     disclaimer_text,
     kill_all_servers,
     launch_client,
     list_versions,
+    mode_notices,
+    parse_target,
     record_completion_file,
     remove_version,
     resolve_client_id,
+    resolve_mode,
     running_binary,
     uninstall_self,
     update_self,
@@ -220,6 +228,14 @@ def client(
     game_type: Annotated[str, typer.Option("--type", "-t", help="类型: vanilla|fabric|forge")] = "vanilla",
     min_mem: MinMem = "512M",
     max_mem: MaxMem = "2G",
+    server: Annotated[
+        str | None,
+        typer.Option("--server", "-s", help="启动后直接联机(host[:port];缺省端口 25565)"),
+    ] = None,
+    connect_mode: Annotated[
+        str,
+        typer.Option("--connect-mode", help="直连参数族: auto|quick-play|legacy(调试/旧版本逃生阀)"),
+    ] = "auto",
     extract_music: Annotated[bool, typer.Option("--extract-music", help="提取客户端音乐后退出")] = False,
     jvm_opts: JvmOpts = None,
     refresh: Refresh = False,
@@ -240,6 +256,17 @@ def client(
     _check_mem("min", min_mem)
     _check_mem("max", max_mem)
     download_threads = _check_threads(download_threads)
+    # 客户端直连(契约 B12):非法输入在任何 IO 之前就拒(否则 --json 下会先联网再失败)。
+    if connect_mode not in CONNECT_MODES:
+        _fail(f"未知的 --connect-mode: {connect_mode}(可选 {'|'.join(CONNECT_MODES)})")
+    if server is None and connect_mode != "auto":
+        _fail("--connect-mode 需要与 --server/-s 一起使用")
+    connect: ConnectTarget | None = None
+    if server is not None:
+        try:
+            connect = parse_target(server)
+        except ConnectError as exc:
+            _fail(str(exc), code=exc.code)
 
     # 正版授权(可选):设备码 → Xbox/XSTS → MC 登录 → 档案;结果贯穿启动参数。
     session: AuthSession | None = None
@@ -258,6 +285,20 @@ def client(
     resolved = resolve_version(version, root_dir, refresh=refresh)
     # 认证成功以档案用户名为准(覆盖 -u);否则走交互/默认。
     username = session.name if session is not None else resolve_username(username)
+    # 参数族按**已确定**的版本判定;非法组合(如 legacy + IPv6)同样在启动前报错。
+    launched_connect: dict[str, str] | None = None
+    connect_notices: list[str] = []
+    mode = "auto"
+    if connect is not None:
+        mode, reason = resolve_mode(resolved, connect_mode)
+        try:
+            connect_args(connect, mode)
+        except ConnectUnsupported as exc:
+            _fail(str(exc), code=exc.code)
+        connect_notices = mode_notices(mode, reason, resolved)
+        launched_connect = {"mode": mode, "address": connect.address}
+    if extract_music and connect is not None:
+        connect_notices.append("--extract-music 模式下忽略 --server/-s")
     options = RuntimeOptions(
         is_client=True,
         version=resolved,
@@ -273,8 +314,13 @@ def client(
         auth_uuid=session.uuid if session is not None else None,
         auth_access_token=session.access_token if session is not None else None,
         auth_user_type="msa" if session is not None else "legacy",
+        connect=connect,
+        connect_mode=mode,
     )
     reporter = _reporter(ctx)
+    # 规范 B12:提示必须可被脚本看到且不进人类结果流 → 一律走 stderr(两种模式都是)。
+    for notice in connect_notices:
+        _console_err.print(f"[warn]提示:[/warn] {notice}")
     sink = _progress()
     try:
         code = launch_client(
@@ -288,6 +334,8 @@ def client(
     finally:
         sink.close()
     result: dict[str, Any] = {"version": resolved, "username": username, "exitCode": code}
+    if launched_connect is not None:
+        result["connect"] = launched_connect
     if session is not None:
         result.update(
             {

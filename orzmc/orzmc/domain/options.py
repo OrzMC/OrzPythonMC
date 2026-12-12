@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from orzmc.domain.connect import AUTO, ConnectTarget
 from orzmc.domain.types import GameType
 
 # 下载并发数。资源阶段是「几千个 <50KB 的小文件」,耗时几乎完全由「每请求延迟 乘 并发数」
@@ -42,6 +43,11 @@ class RuntimeOptions:
     online_mode: bool = False
     jvm_opts: str | None = None
     server_args: str | None = None
+    # 客户端直连(`--server/-s`,契约 B12):已解析的目标 + 参数族。
+    # `connect_mode` 存 CLI 层用 `resolve_mode` **定好**的族;`auto` 只会出现在
+    # 直接构造 options 的调用方(服务层会再按版本兜底解析一次,`resolve_mode` 幂等)。
+    connect: ConnectTarget | None = None
+    connect_mode: str = AUTO
     nogui: bool = False
     yes: bool = False
     root_dir: str | None = None

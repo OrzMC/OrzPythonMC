@@ -151,6 +151,7 @@ orzmc update
 ```
 orzmc [--verbose] [--json] [--root-dir DIR]   # 无子命令 → 打印帮助(--json 时返回 E_USAGE 信封)
 orzmc client   [-v VER] [--username|-u USER] [-t vanilla|fabric|forge] [-m MIN] [-x MAX]
+               [-s HOST[:PORT]] [--connect-mode auto|quick-play|legacy]
                [--auth] [--extract-music] [--jvm-opts ...] [--refresh] [-j THREADS] [--root-dir DIR]
 orzmc server   [-v VER] [-t vanilla|paper|fabric|forge] [-m MIN] [-x MAX]
                [--force-upgrade] [--symlink] [--force-download] [--yes]
@@ -173,6 +174,7 @@ orzmc completion install                          # 按 $SHELL 装到标准补�
 - **版本缺省**:有 TTY 时弹出键盘导航选择器(`↑↓` 选择、`←→` / PgUp / PgDn 翻页、输入即过滤、`t` 切正式 / 测试版、`x` 清空、Enter 选中、Esc 用最新);脚本 / 管道等非 TTY 场景自动用最新 release 与默认值,不阻塞。
 - **玩家名**:`client` 默认 `guest`;TTY 下未指定 `-u/--username` 会交互询问(回车用默认);脚本 / 管道等非 TTY 场景静默用默认。
 - **正版登录**:`client --auth` 走 **Microsoft 设备码**流程,令牌存本机状态目录 `auth.json`(权限 `0600`),只用于本机启动。已内置公共 `client_id`,**开箱即用**;需要时可用环境变量 `ORZMC_AZURE_CLIENT_ID` 覆盖(详见父仓库 `docs/spec/auth.md`)。
+- **启动后直接联机**:`client -s/--server example.com[:25566]` 启动完成后自动加入该服务器(无需点菜单),适合直播机 / CI / 批量拉起;参数族按版本自动选(`1.19.x` 及以前用 `--server/--port`,1.20 起用 quick play),`--connect-mode` 可强制覆盖。契约见父仓库 `docs/spec/behavior.md` B12。
 - **运行即安装**:`client` / `server` 检测到文件缺失会自动下载补齐;下载进度显示**大小 / 速度 / 剩余时间**(如 `35.6/39.2 MB 6.4 MB/s 0:00:01`),批量资源阶段显示文件计数与百分比,元数据请求也有不定长进度条 —— 慢网不会静默等待。
 - **下载并发**:`-j/--download-threads`(1-64,默认 16)。资源阶段是几千个几十 KB 的小文件,耗时几乎完全由**每请求延迟 乘 并发数**决定而不是带宽:在延迟高 / 走代理的链路上把它调大(如 `-j 32`)能成倍提速(实测 8→32 线程约 2.2 倍);连接池会跟着并发自动放大,不会因池太小而反复重建 TLS;`-j 1` 表示完全单流。
 - **大文件分块**:客户端 jar / 服务端 jar / JRE(≥8MB)自动分 4 路 `Range` 并行下载再拼接(实测 39MB 客户端 jar 单流 2.5 MB/s → 4 路 4.0 MB/s),服务器忽略 `Range`(部分代理/镜像)时自动回退单流,拼接后仍按 SHA-1 校验。

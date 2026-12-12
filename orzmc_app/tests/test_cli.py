@@ -198,6 +198,7 @@ def test_capabilities_reports_supported_enums() -> None:
     ]
     # App Store 渠道未上架: 只声明 release(规范目标里还有 appstore, 属已声明差异)。
     assert enum_of("app", "--channel") == ["release"]
+    assert enum_of("client", "--connect-mode") == ["auto", "quick-play", "legacy"]
     # 非枚举选项必须为 null, 避免误报。
     assert enum_of("client", "--username") is None
 
@@ -635,6 +636,100 @@ def test_client_auth_without_client_id_json(monkeypatch) -> None:
     payload = json.loads(result.stdout.strip().splitlines()[-1])
     assert payload["ok"] is False
     assert payload["error"]["code"] == "E_AUTH_NOT_CONFIGURED"
+
+
+# ── 客户端直连(契约 B12)───────────────────────────────────────────────────
+
+
+def _patch_client_launch(monkeypatch, seen: list[Any], version: str = "1.20.4") -> None:
+    def fake_resolve(v, root_dir=None, refresh=False):
+        return v or version
+
+    def fake_launch(options, **kwargs) -> int:
+        seen.append(options)
+        return 0
+
+    monkeypatch.setattr(app_module, "resolve_version", fake_resolve)
+    monkeypatch.setattr(app_module, "launch_client", fake_launch)
+
+
+def test_client_server_option_quick_play(monkeypatch) -> None:
+    """`-s` → 目标进 options,参数族按版本选 quick-play;`--json` 回显 connect。"""
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["--json", "client", "--version", "1.20.4", "-s", "example.com:25566"])
+    assert result.exit_code == 0, result.stderr
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+    assert payload["data"]["connect"] == {"mode": "quick-play", "address": "example.com:25566"}
+    assert seen[0].connect_mode == "quick-play"
+    assert seen[0].connect is not None and seen[0].connect.host == "example.com"
+
+
+def test_client_server_option_legacy_version(monkeypatch) -> None:
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["--json", "client", "--version", "1.19.4", "-s", "example.com"])
+    assert result.exit_code == 0, result.stderr
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+    assert payload["data"]["connect"] == {"mode": "legacy", "address": "example.com:25565"}
+
+
+def test_client_without_server_has_no_connect_key(monkeypatch) -> None:
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["--json", "client", "--version", "1.20.4"])
+    assert result.exit_code == 0, result.stderr
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+    assert "connect" not in payload["data"]
+    assert seen[0].connect is None
+
+
+def test_client_invalid_server_is_usage_error_before_any_io(monkeypatch) -> None:
+    def boom(*args, **kwargs):
+        raise AssertionError("非法目标不应触发版本解析/启动")
+
+    monkeypatch.setattr(app_module, "resolve_version", boom)
+    monkeypatch.setattr(app_module, "launch_client", boom)
+    result = runner.invoke(app, ["client", "-s", "example.com:abc"])
+    assert result.exit_code == 1
+    assert "端口必须是整数" in result.stderr
+
+
+def test_client_connect_mode_without_server_is_usage_error() -> None:
+    result = runner.invoke(app, ["client", "--connect-mode", "legacy"])
+    assert result.exit_code == 1
+    assert "--connect-mode 需要与 --server/-s 一起使用" in result.stderr
+
+
+def test_client_unknown_connect_mode_is_usage_error() -> None:
+    result = runner.invoke(app, ["client", "-s", "example.com", "--connect-mode", "bogus"])
+    assert result.exit_code == 1
+    assert "未知的 --connect-mode" in result.stderr
+
+
+def test_client_legacy_ipv6_is_unsupported(monkeypatch) -> None:
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["client", "-s", "[::1]:25566", "--connect-mode", "legacy"])
+    assert result.exit_code == 1
+    assert "legacy 模式不支持 IPv6" in result.stderr
+    assert seen == []
+
+
+def test_client_mismatched_connect_mode_warns(monkeypatch) -> None:
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["client", "-s", "example.com", "--connect-mode", "legacy"])
+    assert result.exit_code == 0, result.stderr
+    assert "静默忽略" in result.stderr
+
+
+def test_client_extract_music_ignores_server(monkeypatch) -> None:
+    seen: list[Any] = []
+    _patch_client_launch(monkeypatch, seen)
+    result = runner.invoke(app, ["client", "-s", "example.com", "--extract-music"])
+    assert result.exit_code == 0, result.stderr
+    assert "--extract-music 模式下忽略" in result.stderr
 
 
 def test_server_kill_all_json(monkeypatch) -> None:

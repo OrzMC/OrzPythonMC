@@ -14,6 +14,16 @@ from orzmc._compliance import disclaimer_line, disclaimer_text
 from orzmc.core.auth import DEFAULT_CLIENT_ID
 from orzmc.core.mojang import VersionEntry
 from orzmc.domain.auth import AuthSession, DeviceCode
+from orzmc.domain.connect import (
+    CONNECT_MODES,
+    ConnectError,
+    ConnectTarget,
+    ConnectUnsupported,
+    connect_args,
+    mode_notices,
+    parse_target,
+    resolve_mode,
+)
 from orzmc.domain.java import DEFAULT_JAVA_MAJOR, required_java_major
 from orzmc.domain.launch import DEFAULT_MAIN_CLASS, build_launch_command, game_args, jvm_args
 from orzmc.domain.libraries import Library, resolve_libraries
@@ -45,6 +55,7 @@ from orzmc.services.versions import InstalledVersion, VersionManager, VersionNot
 from orzmc.version import __version__
 
 __all__ = [
+    "CONNECT_MODES",
     "DEFAULT_DOWNLOAD_THREADS",
     "DEFAULT_JAVA_MAJOR",
     "DEFAULT_MAIN_CLASS",
@@ -60,6 +71,9 @@ __all__ = [
     "Authenticator",
     "Backup",
     "ClientService",
+    "ConnectError",
+    "ConnectTarget",
+    "ConnectUnsupported",
     "FileStore",
     "GameType",
     "InstallManifest",
@@ -90,6 +104,7 @@ __all__ = [
     "backup_world",
     "build_launch_command",
     "check_self_update",
+    "connect_args",
     "deploy_server",
     "disclaimer_line",
     "disclaimer_text",
@@ -100,6 +115,8 @@ __all__ = [
     # entry points
     "launch_client",
     "list_versions",
+    "mode_notices",
+    "parse_target",
     "record_completion_file",
     "remote_version_catalog",
     "remote_versions",
@@ -107,6 +124,7 @@ __all__ = [
     "required_java_major",
     "resolve_client_id",
     "resolve_libraries",
+    "resolve_mode",
     "running_binary",
     "uninstall_self",
     "update_self",

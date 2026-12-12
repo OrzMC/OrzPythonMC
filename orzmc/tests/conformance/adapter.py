@@ -25,6 +25,7 @@ from typing import Any, NoReturn
 
 from orzmc.core import auth as auth_map
 from orzmc.core.mojang import Mojang, VersionEntry
+from orzmc.domain.connect import ConnectError, ConnectUnsupported, connect_args, parse_target, resolve_mode
 from orzmc.domain.java import required_java_major
 from orzmc.domain.launch import DEFAULT_MAIN_CLASS, game_args, jvm_args, memory_args, user_jvm_opts
 from orzmc.domain.libraries import os_arch, os_key, resolve_libraries
@@ -452,6 +453,25 @@ def op_client_launch(g: dict[str, Any]) -> dict[str, Any]:
     jvm = [_norm(a) for a in jvm_args(vj, _norm(lay.client_natives_dir()), os_name, arch)]
     game = [_norm(a) for a in game_args(vj, opts, lay, os_name, arch, auth_uuid="0" * 32)]
     index_id = str((vj.get("assetIndex") or {}).get("id", "") or "")
+
+    # 客户端直连(B12):目标 → 参数族 → 追加到 game 末尾
+    connect_in = g.get("connect")
+    connect: dict[str, Any] | None = None
+    if connect_in:
+        try:
+            target = parse_target(connect_in.get("requested"))
+            mode, reason = resolve_mode(g["version"], connect_in.get("mode") or "auto")
+            game += connect_args(target, mode)
+        except (ConnectError, ConnectUnsupported) as exc:
+            _fail(exc.code, str(exc))
+        connect = {
+            "requested": connect_in.get("requested"),
+            "mode": mode,
+            "reason": reason,
+            "host": target.host,
+            "port": target.port,
+            "address": target.address,
+        }
     return {
         "executable": _java_exe(lay, major, platform),
         "cwd": _norm(lay.client_dir()),
@@ -463,6 +483,7 @@ def op_client_launch(g: dict[str, Any]) -> dict[str, Any]:
         "memory": {"min": opts.min_mem, "max": opts.max_mem},
         "tokens": {"assets_index_name": index_id, "version_type": vj.get("type", "release")},
         "features": {},
+        "connect": connect,
     }
 
 
