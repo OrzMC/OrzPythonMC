@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.0](https://github.com/OrzMC/OrzPythonMC/compare/v2.18.2...v2.19.0) (2026-12-12)
+
+
+### Features
+
+* **client:** 支持 -s/--server 启动后直接联机 ([#115](https://github.com/OrzMC/OrzPythonMC/issues/115)) ([e5d4d13](https://github.com/OrzMC/OrzPythonMC/commit/e5d4d13783e259c0d5512f8ee5928bb6add5d652))
+
 ## [2.18.2](https://github.com/OrzMC/OrzPythonMC/compare/v2.18.1...v2.18.2) (2026-12-11)
 
 
