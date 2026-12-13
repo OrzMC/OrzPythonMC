@@ -6,9 +6,25 @@ import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+# requests + urllib3 冷启动 import 约 140ms,而每条命令都要付这一笔 —— 包括
+# 完全不碰网络的 ``orzmc``(打印帮助)/``--help``/``version``。这里改成首次真正
+# 建 HTTP 会话时才 import,把代价留给真正联网的子命令。
+requests: Any = None
+HTTPAdapter: Any = None
+Retry: Any = None
+
+
+def _ensure_requests() -> None:
+    """Import ``requests`` / ``urllib3`` on first network use (idempotent)."""
+    global requests, HTTPAdapter, Retry
+    if requests is not None:
+        return
+
+    import requests as requests_module
+    from requests.adapters import HTTPAdapter as adapter_class
+    from urllib3.util.retry import Retry as retry_class
+
+    requests, HTTPAdapter, Retry = requests_module, adapter_class, retry_class
 
 # 连接超时与读取超时分开:读取超时是**单次 socket 读**的上限(不是整个响应的耗时),
 # 所以慢速大文件不会被它掐断,而卡死的连接又能较快被判死。
@@ -84,6 +100,7 @@ class HttpClient:
         retries: int = 3,
         pool_size: int = DEFAULT_POOL_SIZE,
     ) -> None:
+        _ensure_requests()
         self._timeout = timeout
         self.pool_size = pool_size
         self._session = self._make_session(retries, pool_size)
