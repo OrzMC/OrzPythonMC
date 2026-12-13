@@ -26,6 +26,7 @@ def _ensure_requests() -> None:
 
     requests, HTTPAdapter, Retry = requests_module, adapter_class, retry_class
 
+
 # 连接超时与读取超时分开:读取超时是**单次 socket 读**的上限(不是整个响应的耗时),
 # 所以慢速大文件不会被它掐断,而卡死的连接又能较快被判死。
 DEFAULT_CONNECT_TIMEOUT = 10.0
