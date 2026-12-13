@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.2](https://github.com/OrzMC/OrzPythonMC/compare/v2.19.1...v2.19.2) (2026-12-13)
+
+
+### Performance Improvements
+
+* 惰性导入 requests/urllib3（帮助与 version 不再付 140ms） ([#119](https://github.com/OrzMC/OrzPythonMC/issues/119)) ([ed37bff](https://github.com/OrzMC/OrzPythonMC/commit/ed37bff7702751a794b5f16c993c3aae5d0d3c70))
+
 ## [2.19.1](https://github.com/OrzMC/OrzPythonMC/compare/v2.19.0...v2.19.1) (2026-12-13)
 
 
