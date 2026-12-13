@@ -4,27 +4,30 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # pragma: no cover - 仅供类型检查(注解走 __future__ 字符串化)
+    import requests
 
 # requests + urllib3 冷启动 import 约 140ms,而每条命令都要付这一笔 —— 包括
 # 完全不碰网络的 ``orzmc``(打印帮助)/``--help``/``version``。这里改成首次真正
 # 建 HTTP 会话时才 import,把代价留给真正联网的子命令。
-requests: Any = None
-HTTPAdapter: Any = None
-Retry: Any = None
+_requests: Any = None
+_HTTPAdapter: Any = None
+_Retry: Any = None
 
 
 def _ensure_requests() -> None:
     """Import ``requests`` / ``urllib3`` on first network use (idempotent)."""
-    global requests, HTTPAdapter, Retry
-    if requests is not None:
+    global _requests, _HTTPAdapter, _Retry
+    if _requests is not None:
         return
 
     import requests as requests_module
     from requests.adapters import HTTPAdapter as adapter_class
     from urllib3.util.retry import Retry as retry_class
 
-    requests, HTTPAdapter, Retry = requests_module, adapter_class, retry_class
+    _requests, _HTTPAdapter, _Retry = requests_module, adapter_class, retry_class
 
 
 # 连接超时与读取超时分开:读取超时是**单次 socket 读**的上限(不是整个响应的耗时),
@@ -108,8 +111,8 @@ class HttpClient:
 
     @staticmethod
     def _make_session(retries: int, pool_size: int) -> requests.Session:
-        session = requests.Session()
-        retry = Retry(
+        session = _requests.Session()
+        retry = _Retry(
             total=retries,
             connect=retries,
             read=retries,
@@ -117,7 +120,7 @@ class HttpClient:
             status_forcelist=(429, 500, 502, 503, 504),
             allowed_methods=frozenset(["GET", "HEAD"]),
         )
-        adapter = HTTPAdapter(max_retries=retry, pool_connections=pool_size, pool_maxsize=pool_size)
+        adapter = _HTTPAdapter(max_retries=retry, pool_connections=pool_size, pool_maxsize=pool_size)
         session.mount("https://", adapter)
         session.mount("http://", adapter)
         return session
@@ -182,7 +185,7 @@ class HttpClient:
         """
         try:
             resp = self._session.head(url, timeout=self._timeout, allow_redirects=False)
-        except requests.RequestException:
+        except _requests.RequestException:
             return None
         return resp.headers.get("Location")
 
@@ -265,14 +268,14 @@ class HttpClient:
                                 if on_chunk:
                                     on_chunk(len(chunk))
                 return have, total, status
-            except requests.HTTPError as exc:
+            except _requests.HTTPError as exc:
                 # 状态码错误(确定性失败):不重试,保留 requests 的原文
                 # ("404 Client Error: Not Found for url: …"),让上层能按状态码给提示。
                 http_status = exc.response.status_code if exc.response is not None else 0
                 if http_status == 416 and _has_everything(have, expected, total):
                     return have, total, http_status
                 raise HttpStatusError(str(exc), status=http_status, url=url) from exc
-            except requests.RequestException as exc:
+            except _requests.RequestException as exc:
                 # 传输层抖动(连接重置 / IncompleteRead):续传重试。
                 last = exc
                 continue
