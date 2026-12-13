@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.1](https://github.com/OrzMC/OrzPythonMC/compare/v2.19.0...v2.19.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* 资源下载去重（WinError 32）+ 日志转义（服务器输出不再崩 CLI） ([#117](https://github.com/OrzMC/OrzPythonMC/issues/117)) ([c757ad8](https://github.com/OrzMC/OrzPythonMC/commit/c757ad81528f6b2cac709f07837b793eeed3e032))
+
 ## [2.19.0](https://github.com/OrzMC/OrzPythonMC/compare/v2.18.2...v2.19.0) (2026-12-12)
 
 
