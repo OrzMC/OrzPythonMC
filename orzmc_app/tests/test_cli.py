@@ -7,6 +7,7 @@ import os
 import sys
 from typing import Any, cast
 
+import pytest
 import typer
 from typer.testing import CliRunner
 
@@ -893,3 +894,14 @@ def test_completion_install_powershell_is_unsupported(monkeypatch, tmp_path) -> 
         payload = json.loads(result.stdout)
         assert payload["error"]["code"] == "E_UNSUPPORTED"
         assert "completion " + shell in payload["error"]["message"]
+
+
+def test_fail_does_not_choke_on_bracket_messages(monkeypatch) -> None:
+    """`_fail` 的消息常来自外部(服务端输出 / 底层异常),方括号不能被当 markup。
+
+    回归:`orzmc server` 转发服务端输出时,玩家进服那行 `guest [/127.0.0.1:61290] logged in`
+    让 rich 抛 `MarkupError`,错误提示本身崩掉,用户只看到 traceback。
+    """
+    with pytest.raises(typer.Exit) as exc:
+        app_module._fail("guest [/127.0.0.1:61290] logged in with entity id 42")
+    assert exc.value.exit_code == 1

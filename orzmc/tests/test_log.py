@@ -36,3 +36,18 @@ def test_debug_only_in_verbose() -> None:
     quiet.verbose = True
     quiet.debug("shown")
     assert "shown" in quiet_buffer.getvalue()
+
+
+def test_external_text_is_not_parsed_as_markup() -> None:
+    """服务器 stdout / 异常消息里的方括号不能被 rich 当 markup(真机崩溃回归)。
+
+    触发场景:`orzmc server` 把服务端输出原样转给 ``reporter.plain()``,玩家进服那行是
+    ``guest [/127.0.0.1:61290] logged in with entity id 42`` —— ``[/…]`` 是 rich 的 closing
+    tag,一次异常就把整个 ``orzmc server`` 进程带崩,玩家看到的是 traceback。
+    """
+    reporter, buffer = _reporter()
+    line = "guest [/127.0.0.1:61290] logged in with entity id 42"
+    reporter.plain(line)
+    reporter.info(line)
+    out = buffer.getvalue()
+    assert out.count(line) == 2  # 原样输出,不丢字、不抛 MarkupError
