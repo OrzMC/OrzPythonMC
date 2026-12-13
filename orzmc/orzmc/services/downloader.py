@@ -143,9 +143,22 @@ class Downloader:
     def _download_missing(self, items: list[tuple[str, str, str | None]], desc: str) -> int:
         """Download url→dest for every missing/invalid file, concurrently.
 
+        Items are **deduplicated by destination first**: asset objects are
+        content-addressed, so a single hash is usually referenced by several
+        logical asset names — without dedupe two workers write the same
+        ``dest``/``dest.tmp`` and the second ``os.replace`` dies on Windows with
+        ``WinError 32`` (另一个程序正在使用此文件), aborting the whole install.
+
         Returns the number of files actually downloaded.
         """
-        missing = [(u, d, s) for u, d, s in items if self._needs_download(d, s)]
+        seen: set[str] = set()
+        unique: list[tuple[str, str, str | None]] = []
+        for url, dest, sha1 in items:
+            if dest in seen:
+                continue
+            seen.add(dest)
+            unique.append((url, dest, sha1))
+        missing = [(u, d, s) for u, d, s in unique if self._needs_download(d, s)]
         if not missing:
             return 0
         self._sink.start(desc, total=len(missing))

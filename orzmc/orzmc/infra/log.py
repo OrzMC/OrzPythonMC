@@ -9,6 +9,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 from rich.console import Console
+from rich.markup import escape
 from rich.theme import Theme
 
 ORZMC_THEME = Theme(
@@ -79,7 +80,10 @@ class RichReporter(Reporter):
         self.verbose = verbose
 
     def _print(self, text: str, style: str) -> None:
-        self._console.print(text, style=style)
+        # 文本一律转义: ``text`` 常常是**外部内容**(服务器 stdout / 异常消息 / URL),
+        # 里面出现 ``[/127.0.0.1:61290]`` 这类方括号会被 rich 当成 closing tag ->
+        # ``MarkupError`` 直接把命令打断(真机踩过: 玩家进服那一行就把 orzmc server 崩掉)。
+        self._console.print(escape(text), style=style)
 
     def debug(self, text: str) -> None:
         if self.verbose:
@@ -98,4 +102,4 @@ class RichReporter(Reporter):
         self._print(text, "success")
 
     def plain(self, text: str) -> None:
-        self._console.print(text)
+        self._console.print(escape(text))

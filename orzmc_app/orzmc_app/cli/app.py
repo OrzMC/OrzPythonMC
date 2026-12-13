@@ -14,6 +14,7 @@ from typing import Annotated, Any, NoReturn
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.prompt import Confirm
 from rich.table import Table
 from typer.completion import get_completion_script
@@ -137,7 +138,7 @@ def _fail(message: str, *, code: str = "E_USAGE") -> NoReturn:
             }
         )
     else:
-        _console_err.print(f"[error]错误:[/error] {message}")
+        _console_err.print(f"[error]错误:[/error] {escape(message)}")
     raise typer.Exit(130 if code == "E_CANCELLED" else 1)
 
 

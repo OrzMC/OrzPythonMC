@@ -338,6 +338,21 @@ class TestDownloadConcurrency:
         assert services.downloader._download_missing(items, "批量") == 8
         assert 2 <= http.peak <= 4  # 真的并行,且不超过配置的并发数
 
+    def test_bulk_download_deduplicates_shared_destinations(self, tmp_path, reporter, sink, http) -> None:
+        # 资源对象是内容寻址的:同一个 hash 会被多个逻辑资源名引用 → dest 重复。
+        # 不去重时两个 worker 写同一个 dest/.tmp,Windows 上第二次 os.replace 报 WinError 32
+        # (另一个程序正在使用此文件) 把整次安装打断。
+        http.canned = {"https://assets/a": b"a"}
+        services = _services(tmp_path, reporter, sink, http)
+        dest = str(tmp_path / "shared")
+        items: list[tuple[str, str, str | None]] = [
+            ("https://assets/a", dest, None),
+            ("https://assets/a", dest, None),
+            ("https://assets/a", dest, None),
+        ]
+        assert services.downloader._download_missing(items, "批量") == 1
+        assert len([r for r in http.requests if r[1] == "https://assets/a"]) == 1
+
     def test_bulk_download_applies_the_small_file_timeout(self, tmp_path, reporter, sink, http) -> None:
         http.canned = {"https://assets/a": b"a"}
         services = _services(tmp_path, reporter, sink, http)
