@@ -210,9 +210,9 @@ uv build --all-packages       # 构建两个包
 
 ## 自动化验收与 CI
 
-跨平台由四个 GitHub Actions 工作流保证(**6 平台** = macOS / Linux / Windows × x86_64 / arm64):
+跨平台由四个 GitHub Actions 工作流保证(**6 平台** = macOS / Linux / Windows × x86_64 / arm64; 日常 PR/push 的 macOS 走 `macos-15-intel`，macOS arm64 由每日 schedule / `full=true` / release 覆盖，详见 [`docs/ci-runners.md`](docs/ci-runners.md)):
 
-- **`ci.yml`**(push / PR):质量门禁 + 6 平台 pytest + 合并后 6 平台二进制构建与安装器 e2e。
+- **`ci.yml`**(push / PR):质量门禁 + 日常 5 平台 pytest（macOS 为 `macos-15-intel`）+ 合并后 5 平台二进制构建与安装器 e2e；每日 20:47 UTC schedule 跑完整 6 平台（含 `macos-26` arm64）的 test + binary + installer。
   想在**合并前**跑重活(二进制 + 安装器),用正规入口,不必改工作流:
   `gh workflow run ci.yml --ref <分支> -f full=true`
 - **`acceptance.yml`**(每日 + 手动):真实下载 Minecraft / Java 并启动,以最新版为主基准,`backcompat` 冒烟旧版本;失败会自动开 issue

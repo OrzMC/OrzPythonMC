@@ -19,6 +19,20 @@ on:
         type: boolean
         description: 客户端追加 15s java 存活检查(CI 的 macOS/Windows 无 GL,可能假阴性,真机手动用)
         default: false
+      runner_macos_x86_64:
+        description: "macOS x86_64 runner 覆盖（默认 macos-15-intel；容量应急可切 macos-26-intel）"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-26-intel
+      runner_macos_arm64:
+        description: "macOS arm64 runner 覆盖（默认 macos-26；容量应急可切 macos-15）"
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -43,9 +57,9 @@ jobs:
             arch: x86_64
           - os: ubuntu-24.04-arm
             arch: arm64
-          - os: macos-15-intel
+          - os: ${{ inputs.runner_macos_x86_64 || 'macos-15-intel' }}
             arch: x86_64
-          - os: macos-15
+          - os: ${{ inputs.runner_macos_arm64 || 'macos-26' }}
             arch: arm64
           - os: windows-latest
             arch: x86_64
@@ -104,7 +118,7 @@ jobs:
         include:
           - os: ubuntu-latest
             arch: x86_64
-          - os: macos-15-intel
+          - os: ${{ inputs.runner_macos_x86_64 || 'macos-15-intel' }}
             arch: x86_64
           - os: windows-latest
             arch: x86_64
