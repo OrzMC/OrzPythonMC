@@ -18,6 +18,11 @@ on:
   # 安装器 e2e」跑一遍(以前只能临时把分支加进 push.branches,那种改触发条件的
   # 做法容易误合进 main)。
   #   gh workflow run ci.yml --ref <branch> -f full=true
+  # 夜间主架构（Apple Silicon）完整回归：日常 PR / push 只跑 5 平台（macOS 走
+  # 独立 Intel 池 macos-15-intel）；每日 schedule 补回 macos-26（arm64）并跑完整
+  # 6 平台 test + binary + installer（详见 docs/ci-runners.md）。
+  schedule:
+    - cron: "47 20 * * *"
   workflow_dispatch:
     inputs:
       full:
@@ -38,7 +43,8 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # event_name 进 group：schedule 夜间回归不取消 main push 的 CI。
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # CI 验的是 **Python 实现**本身（ruff/mypy/pytest/命令面/一致性/冻结二进制）。
@@ -166,31 +172,49 @@ jobs:
             --capabilities "$RUNNER_TEMP/caps.json" \
             --strict
 
+  # 计算当前事件的平台矩阵：日常 PR/push = 5 平台（macOS 只跑 Intel 池，
+  # 避开紧缺的 arm64 池）；nightly schedule / workflow_dispatch full = 完整 6 平台
+  # （补上 macos-26 arm64）。job 名仍由原矩阵生成，required check 名不变。
+  platforms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Build platform matrix
+        id: matrix
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ inputs.full }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          event = os.environ.get("EVENT", "")
+          full = str(os.environ.get("FULL", "")).lower() == "true"
+          entries = [
+              {"os": "ubuntu-latest", "arch": "x86_64"},
+              {"os": "ubuntu-24.04-arm", "arch": "arm64"},
+              {"os": "macos-15-intel", "arch": "x86_64"},
+              {"os": "windows-latest", "arch": "x86_64"},
+              {"os": "windows-11-arm", "arch": "arm64"},
+          ]
+          if event == "schedule" or full:
+              entries.insert(3, {"os": "macos-26", "arch": "arm64"})
+          print("matrix=" + json.dumps({"include": entries}, separators=(",", ":")))
+          PY
+
   # Pure-Python tests with fakes, but they exercise OS-sensitive paths
   # (path sep, platform.machine, subprocess creation flags, zip/tar extract)
   # — worth the full 6-platform sweep to catch OS bugs cheaply.
   test:
-    needs: quality
+    needs: [quality, platforms]
     # inputs 上下文仅在 workflow_call 触发时存在;push/PR 时用 || 'false' 兜底,
     # 避免直接引用 inputs.* 在非 workflow_call 触发下解析为空。
     if: ${{ !fromJSON(inputs.skip-test-matrix || 'false') }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: x86_64
-          - os: ubuntu-24.04-arm
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-          - os: macos-15
-            arch: arm64
-          - os: windows-latest
-            arch: x86_64
-          - os: windows-11-arm
-            arch: arm64
+      matrix: ${{ fromJSON(needs.platforms.outputs.matrix) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -209,25 +233,12 @@ jobs:
   # branch check keeps this from running on release tag pushes; `full=true`
   # (workflow_dispatch / workflow_call) opts in on demand.
   binary:
-    needs: quality
-    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || inputs.full == true }}
+    needs: [quality, platforms]
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'schedule' || inputs.full == true }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: x86_64
-          - os: ubuntu-24.04-arm
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-          - os: macos-15
-            arch: arm64
-          - os: windows-latest
-            arch: x86_64
-          - os: windows-11-arm
-            arch: arm64
+      matrix: ${{ fromJSON(needs.platforms.outputs.matrix) }}
     timeout-minutes: 30
     # only-managed 兜底:macOS runner 镜像预装 framework Python,uv 默认会退回
     # 系统解释器 → PyInstaller framework 模式(启动 ~14s)。强制 uv 只用 standalone。
@@ -290,25 +301,12 @@ jobs:
   # the latest released binary predates uninstall, so e2e must use a
   # local build (the "chicken-and-egg" seam) rather than pulling a release.
   installer:
-    needs: quality
-    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || inputs.full == true }}
+    needs: [quality, platforms]
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) || github.event_name == 'schedule' || inputs.full == true }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: x86_64
-          - os: ubuntu-24.04-arm
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-          - os: macos-15
-            arch: arm64
-          - os: windows-latest
-            arch: x86_64
-          - os: windows-11-arm
-            arch: arm64
+      matrix: ${{ fromJSON(needs.platforms.outputs.matrix) }}
     timeout-minutes: 30
     env:
       UV_PYTHON_PREFERENCE: only-managed

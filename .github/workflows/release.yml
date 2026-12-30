@@ -14,6 +14,22 @@ on:
         required: false
         type: boolean
         default: false
+      runner_macos_arm64:
+        description: "macOS arm64 构建 runner（默认主架构稳定标签 macos-26；容量应急可切 macos-15）"
+        required: false
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+      runner_macos_x86_64:
+        description: "macOS x86_64 构建 runner（默认 macos-15-intel；容量应急可切 macos-26-intel）"
+        required: false
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-26-intel
 
 # 发布流水线里的断言会**直接执行刚构建出来的 orzmc**。规范 `install-update.md` §10.1 的
 # 「默认判定」让没有 install.conf 的干净 runner 默认走 Swift 真身 → 断言会去下载真身(还会因
@@ -222,10 +238,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15-intel
+          - os: ${{ inputs.runner_macos_x86_64 || 'macos-15-intel' }}
             arch: x86_64
             artifact: orzmc-macos-x86_64
-          - os: macos-15
+          - os: ${{ inputs.runner_macos_arm64 || 'macos-26' }}
             arch: arm64
             artifact: orzmc-macos-arm64
           - os: ubuntu-latest

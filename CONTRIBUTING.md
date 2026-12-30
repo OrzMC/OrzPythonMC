@@ -44,7 +44,7 @@ CLI 验收脚本住在**父仓库** `scripts/accept/cli.py`(M2:判据一份、Py
 
 ## PR 上的 CI 与「合前重验收」
 
-PR 默认只跑轻量检查(`quality` + 6 平台 pytest),因为 6 平台 PyInstaller 构建 + 安装器 e2e 很贵。需要它们时**不要改工作流的触发条件**,用正规入口按需触发:
+PR 默认只跑轻量检查(`quality` + 日常 5 平台 pytest; macOS 走 `macos-15-intel`,arm64 macOS 由每日 schedule / `full=true` 覆盖),因为 6 平台 PyInstaller 构建 + 安装器 e2e 很贵。需要它们时**不要改工作流的触发条件**,用正规入口按需触发:
 
 ```bash
 gh workflow run ci.yml --ref <你的分支> -f full=true     # 6 平台 binary + installer
